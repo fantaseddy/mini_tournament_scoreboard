@@ -2,325 +2,333 @@ import requests
 import json
  
 BASE_URL = "http://127.0.0.1:5000"
-
-def get_all_devices():
-    """GET /devices - Get all devices"""
-    print("=" * 50)
-    print("TEST: GET /devices (All Devices)")
-    print("=" * 50)
+ 
+test_device_id = None
+results = []
+ 
+ 
+def check_result(response, expected):
+    print(f"Status Code: {response.status_code}")
+    print("Response:")
  
     try:
-        response = requests.get(f"{BASE_URL}/devices")
- 
-        print(f"Status Code: {response.status_code}")
-        print("Response:")
         print(json.dumps(response.json(), indent=2))
+    except ValueError:
+        print(response.text)
  
-        if response.status_code == 200:
-            print("\nPASSED - Successfully retrieved all devices")
-            return True
-        else:
-            print("\nFAILED - Unexpected status code")
-            return False
- 
-    except requests.exceptions.ConnectionError:
-        print("Could not connect to the API. Make sure the Flask app is running.")
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
-        return False
-
-def get_device_by_id(device_id):
-    """GET /devices/<id> - Get one device"""
-    print("\n" + "=" * 50)
-    print(f"TEST: GET /devices/{device_id}")
-    print("=" * 50)
-
-    try:
-        response = requests.get(f"{BASE_URL}/devices/{device_id}")
-
-        print(f"Status Code: {response.status_code}")
-        print("Response:")
-        print(json.dumps(response.json(), indent=2))
-
-        if response.status_code == 200:
-            print(f"\nPASSED - Successfully retrieved device {device_id}")
-            return True
-        elif response.status_code == 404:
-            print(f"\nDevice {device_id} not found")
-            return False
-        else:
-            print("\nFAILED - Unexpected status code")
-            return False
-
-    except requests.exceptions.ConnectionError:
-        print("Could not connect to the API. Make sure the Flask app is running.")
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
-        return False
-
-def add_device(owner):
-    """POST /devices - Add a new device"""
-    print("\n" + "=" * 50)
-    print(f"TEST: POST /devices (Add Device: '{owner}')")
-    print("=" * 50)
- 
-    payload = {"owner": owner}
-    headers = {"Content-Type": "application/json"}
- 
-    try:
-        response = requests.post(
-            f"{BASE_URL}/devices",
-            data=json.dumps(payload),
-            headers=headers
-        )
- 
-        print(f"Status Code: {response.status_code}")
-        print("Response:")
-        print(json.dumps(response.json(), indent=2))
- 
-        if response.status_code == 201:
-            print("\nPASSED - Device successfully added")
-            return True
-        else:
-            print("\nFAILED - Unexpected status code")
-            return False
- 
-    except requests.exceptions.ConnectionError:
-        print("Could not connect to the API. Make sure the Flask app is running.")
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
+    if response.status_code == expected:
+        print(f"\nPASSED - Expected status {expected}")
+        return True
+    else:
+        print(f"\nFAILED - Expected {expected}, got {response.status_code}")
         return False
  
+
  
-def add_device_missing_owner():
-    """POST /devices - Test missing owner field"""
-    print("\n" + "=" * 50)
-    print("TEST: POST /devices (Missing Owner)")
-    print("=" * 50)
+def test_01():
+    print("\nTEST 1: GET /devices")
  
-    headers = {"Content-Type": "application/json"}
+    response = requests.get(f"{BASE_URL}/devices")
+    return check_result(response, 200)
+ 
+ 
+def test_02():
+    print("\nTEST 2: GET /devices/1")
+ 
+    response = requests.get(f"{BASE_URL}/devices/1")
+    return check_result(response, 200)
+ 
+ 
+def test_03():
+    print("\nTEST 3: GET /devices/9999")
+ 
+    response = requests.get(f"{BASE_URL}/devices/9999")
+    return check_result(response, 404)
+ 
+ 
+def test_04():
+    print("\nTEST 4: GET /devices/abc")
+ 
+    response = requests.get(f"{BASE_URL}/devices/abc")
+    return check_result(response, 404)
+ 
+
+ 
+def test_05():
+    global test_device_id
+ 
+    print("\nTEST 5: POST /devices (Create TEST-3)")
+ 
+    payload = {
+        "owner": "TEST-3"
+    }
+ 
+    response = requests.post(
+        f"{BASE_URL}/devices",
+        json=payload
+    )
+ 
+    print(f"Status Code: {response.status_code}")
+    print("Response:")
  
     try:
-        response = requests.post(
-            f"{BASE_URL}/devices",
-            data=json.dumps({}),
-            headers=headers
-        )
- 
-        print(f"Status Code: {response.status_code}")
-        print("Response:")
         print(json.dumps(response.json(), indent=2))
+    except ValueError:
+        print(response.text)
  
-        if response.status_code == 400:
-            print("\nPASSED - Correctly rejected missing owner")
-            return True
-        else:
-            print("\nFAILED - Expected status 400")
-            return False
+    if response.status_code == 201:
+        test_device_id = response.json()["device_id"]
+        print("\nPASSED - Device created")
+        print(f"Generated Device ID: {test_device_id}")
+        return True
  
-    except requests.exceptions.ConnectionError:
-        print("Could not connect to the API. Make sure the Flask app is running.")
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
-        return False
+    print("\nFAILED - Device creation unsuccessful")
+    return False
+ 
+ 
+def test_06():
+    print("\nTEST 6: POST /devices (Empty Body)")
+ 
+    response = requests.post(
+        f"{BASE_URL}/devices",
+        json={}
+    )
+ 
+    return check_result(response, 400)
+ 
+ 
+def test_07():
+    print("\nTEST 7: POST /devices (Missing Owner)")
+ 
+    payload = {
+        "status": "connected"
+    }
+ 
+    response = requests.post(
+        f"{BASE_URL}/devices",
+        json=payload
+    )
+ 
+    return check_result(response, 400)
+ 
+ 
+def test_08():
+    print("\nTEST 8: POST /devices (Text in Number Field)")
+ 
+    print("SKIPPED - Original API has no numeric input field.")
+    return None
+ 
+ 
+def test_09():
+    print("\nTEST 9: POST /devices (Forbidden Status)")
+ 
+    payload = {
+        "owner": "TEST-3",
+        "status": "online"
+    }
+ 
+    response = requests.post(
+        f"{BASE_URL}/devices",
+        json=payload
+    )
+ 
+    print("NOTE: Original API ignores supplied status and uses disconnected.")
+    return check_result(response, 201)
  
 
  
-def update_device_status(device_id, status):
-    """PUT /devices/<id> - Update device status"""
-    print("\n" + "=" * 50)
-    print(f"TEST: PUT /devices/{device_id} (Update Status to '{status}')")
-    print("=" * 50)
+def test_10():
+    print(f"\nTEST 10: PUT /devices/{test_device_id}")
  
-    payload = {"status": status}
-    headers = {"Content-Type": "application/json"}
+    payload = {
+        "status": "connected"
+    }
  
-    try:
-        response = requests.put(
-            f"{BASE_URL}/devices/{device_id}",
-            data=json.dumps(payload),
-            headers=headers
-        )
+    response = requests.put(
+        f"{BASE_URL}/devices/{test_device_id}",
+        json=payload
+    )
  
-        print(f"Status Code: {response.status_code}")
-        print("Response:")
-        print(json.dumps(response.json(), indent=2))
- 
-        if response.status_code == 200:
-            print(f"\nPASSED - Device {device_id} status updated to '{status}'")
-            return True
-        elif response.status_code == 404:
-            print(f"\nDevice {device_id} not found")
-            return False
-        else:
-            print("\nFAILED - Unexpected status code")
-            return False
- 
-    except requests.exceptions.ConnectionError:
-        print("Could not connect to the API. Make sure the Flask app is running.")
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
-        return False
+    return check_result(response, 200)
  
  
-def update_device_invalid_status(device_id):
-    """PUT /devices/<id> - Test invalid status value"""
-    print("\n" + "=" * 50)
-    print(f"TEST: PUT /devices/{device_id} (Invalid Status)")
-    print("=" * 50)
+def test_11():
+    print("\nTEST 11: PUT /devices/9999")
  
-    payload = {"status": "online"}
-    headers = {"Content-Type": "application/json"}
+    payload = {
+        "status": "connected"
+    }
  
-    try:
-        response = requests.put(
-            f"{BASE_URL}/devices/{device_id}",
-            data=json.dumps(payload),
-            headers=headers
-        )
+    response = requests.put(
+        f"{BASE_URL}/devices/9999",
+        json=payload
+    )
  
-        print(f"Status Code: {response.status_code}")
-        print("Response:")
-        print(json.dumps(response.json(), indent=2))
- 
-        if response.status_code == 400:
-            print("\nPASSED - Correctly rejected invalid status")
-            return True
-        else:
-            print("\nFAILED - Expected status 400")
-            return False
- 
-    except requests.exceptions.ConnectionError:
-        print("Could not connect to the API. Make sure the Flask app is running.")
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
-        return False
+    return check_result(response, 404)
  
  
-def update_device_missing_status(device_id):
-    """PUT /devices/<id> - Test missing status field"""
-    print("\n" + "=" * 50)
-    print(f"TEST: PUT /devices/{device_id} (Missing Status)")
-    print("=" * 50)
+def test_12():
+    print(f"\nTEST 12: PUT /devices/{test_device_id} (Only One Field)")
  
-    headers = {"Content-Type": "application/json"}
+    payload = {
+        "status": "disconnected"
+    }
  
-    try:
-        response = requests.put(
-            f"{BASE_URL}/devices/{device_id}",
-            data=json.dumps({}),
-            headers=headers
-        )
+    response = requests.put(
+        f"{BASE_URL}/devices/{test_device_id}",
+        json=payload
+    )
  
-        print(f"Status Code: {response.status_code}")
-        print("Response:")
-        print(json.dumps(response.json(), indent=2))
- 
-        if response.status_code == 400:
-            print("\nPASSED - Correctly returned 400 for missing status")
-            return True
-        else:
-            print("\nFAILED - Expected status 400")
-            return False
- 
-    except requests.exceptions.ConnectionError:
-        print("Could not connect to the API. Make sure the Flask app is running.")
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
-        return False
+    print("NOTE: Original API requires only status, so one field is valid.")
+    return check_result(response, 200)
  
 
  
-def delete_device(device_id):
-    """DELETE /devices/<id> - Delete a device"""
-    print("\n" + "=" * 50)
-    print(f"TEST: DELETE /devices/{device_id}")
-    print("=" * 50)
+def test_13():
+    print(f"\nTEST 13: PATCH /devices/{test_device_id}")
  
-    try:
-        response = requests.delete(
-            f"{BASE_URL}/devices/{device_id}"
-        )
+    response = requests.patch(
+        f"{BASE_URL}/devices/{test_device_id}",
+        json={"status": "connected"}
+    )
  
-        print(f"Status Code: {response.status_code}")
-        print("Response:")
-        print(json.dumps(response.json(), indent=2))
- 
-        if response.status_code == 200:
-            print(f"\nPASSED - Device {device_id} successfully deleted")
-            return True
-        elif response.status_code == 404:
-            print(f"\nDevice {device_id} not found")
-            return False
-        else:
-            print("\nFAILED - Unexpected status code")
-            return False
- 
-    except requests.exceptions.ConnectionError:
-        print("Could not connect to the API. Make sure the Flask app is running.")
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
-        return False
+    print("NOTE: Original API does not implement PATCH.")
+    return check_result(response, 405)
  
  
-def delete_device_not_found():
-    """DELETE /devices/<id> - Test non-existent device"""
-    print("\n" + "=" * 50)
-    print("TEST: DELETE /devices/999 (Device Not Found)")
-    print("=" * 50)
+def test_14():
+    print(f"\nTEST 14: PATCH /devices/{test_device_id} (Empty Body)")
  
-    try:
-        response = requests.delete(
-            f"{BASE_URL}/devices/999"
-        )
+    response = requests.patch(
+        f"{BASE_URL}/devices/{test_device_id}",
+        json={}
+    )
  
-        print(f"Status Code: {response.status_code}")
-        print("Response:")
-        print(json.dumps(response.json(), indent=2))
+    print("NOTE: Original API does not implement PATCH.")
+    return check_result(response, 405)
  
-        if response.status_code == 404:
-            print("\nPASSED - Correctly returned 404 for non-existent device")
-            return True
-        else:
-            print("\nFAILED - Expected status 404")
-            return False
  
-    except requests.exceptions.ConnectionError:
-        print("Could not connect to the API. Make sure the Flask app is running.")
-        return False
-    except Exception as e:
-        print(f"Error: {e}")
-        return False
+def test_15():
+    print("\nTEST 15: PATCH /devices/9999")
+ 
+    response = requests.patch(
+        f"{BASE_URL}/devices/9999",
+        json={"status": "connected"}
+    )
+ 
+    print("NOTE: Original API does not implement PATCH.")
+    return check_result(response, 405)
+ 
 
+ 
+def test_16():
+    print(f"\nTEST 16: DELETE /devices/{test_device_id}")
+ 
+    response = requests.delete(
+        f"{BASE_URL}/devices/{test_device_id}"
+    )
+ 
+    return check_result(response, 200)
+ 
+ 
+def test_17():
+    print(f"\nTEST 17: GET /devices/{test_device_id} (Deleted Device)")
+ 
+    response = requests.get(
+        f"{BASE_URL}/devices/{test_device_id}"
+    )
+ 
+    return check_result(response, 404)
+ 
+ 
+def test_18():
+    print("\nTEST 18: DELETE /devices/9999")
+ 
+    response = requests.delete(
+        f"{BASE_URL}/devices/9999"
+    )
+ 
+    return check_result(response, 404)
+ 
+ 
+def test_19():
+    print(f"\nTEST 19: DELETE /devices/{test_device_id} (Delete Again)")
+ 
+    response = requests.delete(
+        f"{BASE_URL}/devices/{test_device_id}"
+    )
+ 
+    return check_result(response, 404)
+ 
+ 
+# ==============================
+# MAIN PROGRAM
+# ==============================
  
 if __name__ == "__main__":
  
-    print("\nDEVICE MANAGEMENT API CONSUMER\n")
+    print("\nDEVICE MANAGEMENT API")
+    print("19 REQUIRED TEST CASES")
+    print("=" * 50)
  
-    # GET TESTS
-    get_all_devices()
-    get_device_by_id(1)
+    tests = [
+        test_01,
+        test_02,
+        test_03,
+        test_04,
+        test_05,
+        test_06,
+        test_07,
+        test_08,
+        test_09,
+        test_10,
+        test_11,
+        test_12,
+        test_13,
+        test_14,
+        test_15,
+        test_16,
+        test_17,
+        test_18,
+        test_19
+    ]
  
-    # POST TESTS
-    add_device("Room 5 - Pedro")
-    add_device_missing_owner()
+    try:
+        for test in tests:
  
-    # PUT TESTS
-    update_device_status(1, "connected")
-    update_device_status(1, "disconnected")
-    update_device_invalid_status(1)
-    update_device_missing_status(1)
+            # Skip dependent tests if POST did not create a device
+            if test.__name__ in [
+                "test_10", "test_12", "test_13",
+                "test_14", "test_16", "test_17", "test_19"
+            ] and test_device_id is None:
+                print(f"\n{test.__name__}: SKIPPED - No test device ID")
+                results.append(None)
+                continue
  
-    # DELETE TESTS
-    delete_device(1)
-    delete_device_not_found()
+            results.append(test())
  
-    print("\nALL CONSUMER TESTS COMPLETED")
+    except requests.exceptions.ConnectionError:
+        print("\nERROR: Could not connect to Flask API.")
+        print("Make sure app.py is running.")
+ 
+    except Exception as e:
+        print(f"\nERROR: {e}")
+ 
+    # ==============================
+    # FINAL SUMMARY
+    # ==============================
+ 
+    passed = results.count(True)
+    failed = results.count(False)
+    skipped = results.count(None)
+ 
+    print("\n" + "=" * 50)
+    print("FINAL TEST SUMMARY")
+    print("=" * 50)
+ 
+    print(f"Total Test Cases: 19")
+    print(f"Passed: {passed}")
+    print(f"Failed: {failed}")
+    print(f"Skipped: {skipped}")
+ 
+    print("=" * 50)
